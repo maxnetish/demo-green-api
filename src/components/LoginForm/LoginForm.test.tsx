@@ -17,7 +17,6 @@ const SESSION: ChatSession = {
     apiTokenInstance: 'token',
   },
   state: { stateInstance: 'authorized' },
-  settings: { wid: '12345@telegram' } as ChatSession['settings'],
   account: { exist: true, chatId: '10000000' },
 }
 
@@ -102,6 +101,9 @@ describe('LoginForm', () => {
     render(<LoginForm onLogin={onLogin} />)
 
     const user = await fillValidForm()
+    const apiUrl = screen.getByLabelText('apiUrl')
+    await user.clear(apiUrl)
+    await user.type(apiUrl, 'https://api.green-api.com/')
     await user.click(screen.getByRole('button', { name: 'Перейти в чат' }))
 
     expect(connectMock).toHaveBeenCalledWith({

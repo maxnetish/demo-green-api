@@ -1,20 +1,6 @@
 import { catchError, throwError, type Observable } from 'rxjs'
 import { fromFetch } from 'rxjs/fetch'
 import GreenApiError from './GreenApiError'
-import type GreenApiCredentials from './GreenApiCredentials'
-
-function instanceUrl({
-  credentials,
-  apiMethod,
-}: {
-  credentials: GreenApiCredentials
-  apiMethod: string
-}): string {
-  const {apiUrl, idInstance, apiTokenInstance} = credentials
-  const host = apiUrl.trim().replace(/\/+$/, '')
-
-  return `${host}/waInstance${idInstance}/${apiMethod}/${apiTokenInstance}`
-}
 
 const CONNECTION_ERROR = 'Не удалось подключиться. Проверьте параметры.'
 
@@ -61,17 +47,15 @@ function toGreenApiError(error: unknown): GreenApiError {
 }
 
 export function request<T>({
-  credentials,
+  url,
   method,
-  apiMethod,
   body,
 }: {
-  credentials: GreenApiCredentials
-  method: 'GET' | 'POST'
-  apiMethod: string
+  url: string
+  method: 'GET' | 'POST' | 'DELETE'
   body?: object
 }): Observable<T> {
-  return fromFetch(instanceUrl({credentials, apiMethod}), {
+  return fromFetch(url, {
     method,
     headers: body ? {'Content-Type': 'application/json'} : undefined,
     body: body ? JSON.stringify(body) : undefined,

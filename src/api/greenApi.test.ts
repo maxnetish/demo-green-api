@@ -1,18 +1,27 @@
 import { firstValueFrom } from 'rxjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GreenApiError from './GreenApiError'
+import type GreenApiCredentials from './GreenApiCredentials'
 import type LoginInput from './LoginInput'
-import { connect } from './greenApi'
+import {
+  connect,
+  deleteNotification,
+  receiveNotification,
+  sendMessage,
+} from './greenApi'
 
-const INPUT: LoginInput = {
-  apiUrl: 'https://api.green-api.com/',
+const CREDENTIALS: GreenApiCredentials = {
+  apiUrl: 'https://api.green-api.com',
   idInstance: '12345',
   apiTokenInstance: 'token',
+}
+
+const INPUT: LoginInput = {
+  ...CREDENTIALS,
   phoneNumber: '+7 (999) 123-45-67',
 }
 
 const STATE = { stateInstance: 'authorized' }
-const SETTINGS = { wid: '12345@telegram', incomingWebhook: 'yes' }
 const ACCOUNT = { exist: true, chatId: '10000000' }
 
 function json(body: unknown, status = 200) {
@@ -32,27 +41,20 @@ describe('connect', () => {
     vi.unstubAllGlobals()
   })
 
-  it('requests state, settings and account in order', async () => {
-    const fetchMock = stubFetch(
-      json(STATE),
-      json(SETTINGS),
-      json(ACCOUNT),
-    )
+  it('requests state and account in order', async () => {
+    const fetchMock = stubFetch(json(STATE), json(ACCOUNT))
 
     const session = await firstValueFrom(connect(INPUT))
 
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[0][0]).toBe(
       'https://api.green-api.com/waInstance12345/getStateInstance/token',
     )
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET' })
     expect(fetchMock.mock.calls[1][0]).toBe(
-      'https://api.green-api.com/waInstance12345/getSettings/token',
-    )
-    expect(fetchMock.mock.calls[2][0]).toBe(
       'https://api.green-api.com/waInstance12345/checkAccount/token',
     )
-    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
       method: 'POST',
       body: JSON.stringify({ phoneNumber: 79991234567 }),
       headers: { 'Content-Type': 'application/json' },
@@ -60,18 +62,17 @@ describe('connect', () => {
     expect(session).toEqual({
       credentials: INPUT,
       state: STATE,
-      settings: SETTINGS,
       account: ACCOUNT,
     })
   })
 
   it('skips the account request when the instance is not authorized', async () => {
-    const fetchMock = stubFetch(json({ stateInstance: 'notAuthorized' }), json(SETTINGS))
+    const fetchMock = stubFetch(json({ stateInstance: 'notAuthorized' }))
 
     await expect(firstValueFrom(connect(INPUT))).rejects.toThrow(
       'Инстанс не в состоянии authorized: notAuthorized',
     )
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('reports rejected credentials with a connection problem', async () => {
@@ -107,7 +108,6 @@ describe('connect', () => {
   it('uses the reason from the response body', async () => {
     stubFetch(
       json(STATE),
-      json(SETTINGS),
       json({ status: false, reason: 'Rate limited by messenger' }, 469),
     )
 
@@ -117,11 +117,7 @@ describe('connect', () => {
   })
 
   it('fails when the phone number has no Telegram account', async () => {
-    stubFetch(
-      json(STATE),
-      json(SETTINGS),
-      json({ exist: false, chatId: '' }),
-    )
+    stubFetch(json(STATE), json({ exist: false, chatId: '' }))
 
     await expect(firstValueFrom(connect(INPUT))).rejects.toThrow(
       'У номера нет аккаунта Telegram',
@@ -131,12 +127,66 @@ describe('connect', () => {
   it('fails when checkAccount answers with a failure status', async () => {
     stubFetch(
       json(STATE),
-      json(SETTINGS),
       json({ status: false, reason: 'instance is starting or not authorized' }),
     )
 
     await expect(firstValueFrom(connect(INPUT))).rejects.toThrow(
       'instance is starting or not authorized',
     )
+  })
+})
+
+describe('notifications and messages', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('long-polls the notification queue and returns null when it is empty', async () => {
+    const fetchMock = stubFetch(json(null))
+
+    await expect(
+      firstValueFrom(receiveNotification({ credentials: CREDENTIALS })),
+    ).resolves.toBeNull()
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.green-api.com/waInstance12345/receiveNotification/token?receiveTimeout=30',
+    )
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET' })
+  })
+
+  it('deletes a notification by receiptId', async () => {
+    const fetchMock = stubFetch(json({ result: true, reason: '' }))
+
+    const response = await firstValueFrom(
+      deleteNotification({ credentials: CREDENTIALS, receiptId: 1234567 }),
+    )
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.green-api.com/waInstance12345/deleteNotification/token/1234567',
+    )
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'DELETE' })
+    expect(response).toEqual({ result: true, reason: '' })
+  })
+
+  it('sends a text message to the chat', async () => {
+    const fetchMock = stubFetch(json({ idMessage: '42' }))
+
+    const response = await firstValueFrom(
+      sendMessage({
+        credentials: CREDENTIALS,
+        chatId: '10000000',
+        message: 'Привет',
+      }),
+    )
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.green-api.com/waInstance12345/sendMessage/token',
+    )
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ chatId: '10000000', message: 'Привет' }),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    expect(response).toEqual({ idMessage: '42' })
   })
 })

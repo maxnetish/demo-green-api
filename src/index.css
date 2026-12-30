@@ -1,5 +1,13 @@
 :root {
-
+  --white: white;
+  --green-brand-color: #24c524;
+  --green-brand-color-active: color-mix(in srgb, var(--green-brand-color), black 15%);
+  --green-brand-color-disabled: color-mix(in srgb, var(--green-brand-color), white 55%);
+  --backgound-neutral-color: #cbd2d9;
+  --neutral-color: color-mix(in srgb, var(--backgound-neutral-color), black 50%);
+  --backgound-neutral-color-light: color-mix(in srgb, var(--backgound-neutral-color), white 85%);
+  --green-brand-color-light: color-mix(in srgb, var(--green-brand-color), white 85%);
+  --error-color: #b42318;
 
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   line-height: 1.2;

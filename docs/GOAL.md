@@ -25,7 +25,6 @@
 Щелчок: если форма не валидна - сообщения под невалидными полями. Если валидна,
 посылаем запросы последовательно:
 * {{apiUrl}}/waInstance{{idInstance}}/getStateInstance/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/account/GetStateInstance/) - состояние инстанса.
-* {{apiUrl}}/waInstance{{idInstance}}/getSettings/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/account/GetSettings/) - настройки инстанса. Настройки задаются в кабинете GREEN-API, приложение их не меняет.
 * {{apiUrl}}/waInstance{{idInstance}}/checkAccount/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/service/CheckAccount/) - чтобы получить идентификатор чата. Вызывается только когда состояние инстанса - authorized: если с инстансом что-то не так, подключаться к чату нет смысла.
 
 Запросы идут через fetch API (rxjs fromFetch): тело ответа читается асинхронно, результат проверяется по response.ok, потому что fetch не бросает исключение на HTTP-ошибки.
@@ -34,4 +33,12 @@
 
 Если получаем исключение, инстанс не в состоянии authorized или аккаунт Telegram не найден - сообщение в форме входа.
 
-Если успешно - форма скрывается, показываем что пришло: состояние инстанса, настройки, chatId (на этом шаге вместо ленты сообщений отладочная панель).
+Если успешно - форма скрывается, показываем чат.
+
+## Лента сообщений MessageFeed
+
+Две части:
+* Список сообщений чата из отдельных блоков. После монтирования компонента запускаем опрос на получение уведомлений об изменениях в чате {{apiUrl}}/waInstance{{idInstance}}/receiveNotification/{{apiTokenInstance}}?receiveTimeout={{seconds}}, см. https://green-api.com/telegram/docs/api/receiving/technology-http-api/ReceiveNotification/ Используем receiveTimeout 30 сек. После получения ответа с уведомлением, вызываем удаление этого уведомления DELETE {{apiUrl}}/waInstance{{idInstance}}/deleteNotification/{{apiTokenInstance}}/{{receiptId}}
+ см. https://green-api.com/telegram/docs/api/receiving/technology-http-api/DeleteNotification/ . Потом вызываем снова {{apiUrl}}/waInstance{{idInstance}}/receiveNotification/{{apiTokenInstance}}?receiveTimeout={{seconds}} и так далее.
+* Форма добавления сообщения: TextArea, максимально 4096 символов, обязательное. Кнопка сабмита "Отправить", disabled, если в процессе отправки или поле пусто. По сабмиту - запрос отправка сообщения {{apiUrl}}/waInstance{{idInstance}}/sendMessage/{{apiTokenInstance}} см. https://green-api.com/telegram/docs/api/sending/SendMessage/
+

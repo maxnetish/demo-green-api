@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type ChatSession from './api/ChatSession'
 import LoginForm from './components/LoginForm/LoginForm'
 import './App.css'
+import MessageFeed from './components/MessageFeed/MessageFeed.tsx';
 
 function App() {
   const [session, setSession] = useState<ChatSession | null>(null)
@@ -10,7 +11,7 @@ function App() {
     <main className="app">
       <h1>GREEN-API Demo</h1>
       {session ? (
-        <pre className="session">{JSON.stringify(session, null, 2)}</pre>
+        <MessageFeed session={session} />
       ) : (
         <LoginForm onLogin={setSession} />
       )}

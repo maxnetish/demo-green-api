@@ -113,7 +113,7 @@ function LoginForm({ onLogin }: LoginFormProps) {
     setPending(true);
 
     connect({
-      apiUrl: values.apiUrl.trim(),
+      apiUrl: values.apiUrl.trim().replace(/\/+$/, ''),
       idInstance: values.idInstance.trim(),
       apiTokenInstance: values.apiTokenInstance.trim(),
       phoneNumber: values.phoneNumber.trim(),

@@ -2,8 +2,11 @@ import { map, switchMap, type Observable } from 'rxjs'
 import type ChatSession from './ChatSession'
 import type CheckAccountRequest from './dto/CheckAccountRequest'
 import type { CheckAccountResponse } from './dto/CheckAccountResponse'
-import type InstanceSettings from './dto/InstanceSettings'
+import type DeleteNotificationResponse from './dto/DeleteNotificationResponse'
 import type InstanceState from './dto/InstanceState'
+import type ReceiveNotificationResponse from './dto/ReceiveNotificationResponse'
+import type SendMessageRequest from './dto/SendMessageRequest'
+import type SendMessageResponse from './dto/SendMessageResponse'
 import GreenApiError from './GreenApiError'
 import type GreenApiCredentials from './GreenApiCredentials'
 import { request } from './greenApiUtils'
@@ -17,25 +20,11 @@ import type LoginInput from './LoginInput'
 export function getStateInstance(
   credentials: GreenApiCredentials,
 ): Observable<InstanceState> {
-  return request<InstanceState>({
-    credentials,
-    method: 'GET',
-    apiMethod: 'getStateInstance',
-  })
-}
+  const {apiUrl, idInstance, apiTokenInstance} = credentials
 
-/**
- * green api: GetSettings. Get instance settings.
- *
- * @see https://green-api.com/telegram/docs/api/account/GetSettings/
- */
-export function getSettings(
-  credentials: GreenApiCredentials,
-): Observable<InstanceSettings> {
-  return request<InstanceSettings>({
-    credentials,
+  return request<InstanceState>({
+    url: `${apiUrl}/waInstance${idInstance}/getStateInstance/${apiTokenInstance}`,
     method: 'GET',
-    apiMethod: 'getSettings',
   })
 }
 
@@ -52,14 +41,82 @@ export function checkAccount({
   credentials: GreenApiCredentials
   phoneNumber: string
 }): Observable<CheckAccountResponse> {
+  const {apiUrl, idInstance, apiTokenInstance} = credentials
   const body: CheckAccountRequest = {
     phoneNumber: Number(phoneNumber.replace(/\D/g, '')),
   }
 
   return request<CheckAccountResponse>({
-    credentials,
+    url: `${apiUrl}/waInstance${idInstance}/checkAccount/${apiTokenInstance}`,
     method: 'POST',
-    apiMethod: 'checkAccount',
+    body,
+  })
+}
+
+/**
+ * green api: ReceiveNotification. Take the first notification from the instance
+ * queue; long-polls for `receiveTimeout` seconds. The answer is `null` when the
+ * queue is empty.
+ *
+ * @see https://green-api.com/telegram/docs/api/receiving/technology-http-api/ReceiveNotification/
+ */
+export function receiveNotification({
+  credentials,
+  receiveTimeout = 30,
+}: {
+  credentials: GreenApiCredentials
+  receiveTimeout?: number
+}): Observable<ReceiveNotificationResponse | null> {
+  const {apiUrl, idInstance, apiTokenInstance} = credentials
+  const url = `${apiUrl}/waInstance${idInstance}/receiveNotification/${apiTokenInstance}`
+
+  return request<ReceiveNotificationResponse | null>({
+    url: `${url}?receiveTimeout=${receiveTimeout}`,
+    method: 'GET',
+  })
+}
+
+/**
+ * green api: DeleteNotification. Confirm that the notification is processed,
+ * otherwise it is returned by ReceiveNotification again.
+ *
+ * @see https://green-api.com/telegram/docs/api/receiving/technology-http-api/DeleteNotification/
+ */
+export function deleteNotification({
+  credentials,
+  receiptId,
+}: {
+  credentials: GreenApiCredentials
+  receiptId: number
+}): Observable<DeleteNotificationResponse> {
+  const {apiUrl, idInstance, apiTokenInstance} = credentials
+
+  return request<DeleteNotificationResponse>({
+    url: `${apiUrl}/waInstance${idInstance}/deleteNotification/${apiTokenInstance}/${receiptId}`,
+    method: 'DELETE',
+  })
+}
+
+/**
+ * green api: SendMessage. Send a text message to the chat.
+ *
+ * @see https://green-api.com/telegram/docs/api/sending/SendMessage/
+ */
+export function sendMessage({
+  credentials,
+  chatId,
+  message,
+}: {
+  credentials: GreenApiCredentials
+  chatId: string
+  message: string
+}): Observable<SendMessageResponse> {
+  const {apiUrl, idInstance, apiTokenInstance} = credentials
+  const body: SendMessageRequest = {chatId, message}
+
+  return request<SendMessageResponse>({
+    url: `${apiUrl}/waInstance${idInstance}/sendMessage/${apiTokenInstance}`,
+    method: 'POST',
     body,
   })
 }
@@ -67,29 +124,23 @@ export function checkAccount({
 /**
  * Logs in to the instance and resolves the recipient chat.
  *
- * Calls sequentially: GetStateInstance -> GetSettings -> CheckAccount.
- * CheckAccount is skipped when the instance state is not `authorized`.
+ * Calls sequentially: GetStateInstance -> CheckAccount. CheckAccount is skipped
+ * when the instance state is not `authorized`.
  *
  * Errors when the instance is not authorized, when CheckAccount answers with
  * `status: false`, or when the phone number has no Telegram account.
  *
- * @returns session with the credentials, instance state, settings and found chat account.
+ * @returns session with the credentials, instance state and found chat account.
  */
 export function connect(input: LoginInput): Observable<ChatSession> {
   return getStateInstance(input).pipe(
     switchMap((state) => {
-      return getSettings(input).pipe(
-        map((settings) => {
-          if (state.stateInstance !== 'authorized') {
-            throw new GreenApiError(
-              `Инстанс не в состоянии authorized: ${state.stateInstance}`,
-            )
-          }
-          return {state, settings}
-        }),
-      );
-    }),
-    switchMap(({state, settings}) => {
+      if (state.stateInstance !== 'authorized') {
+        throw new GreenApiError(
+          `Инстанс не в состоянии authorized: ${state.stateInstance}`,
+        )
+      }
+
       return checkAccount({
         credentials: input,
         phoneNumber: input.phoneNumber,
@@ -106,11 +157,10 @@ export function connect(input: LoginInput): Observable<ChatSession> {
           return {
             credentials: input,
             state,
-            settings,
             account,
-          };
+          }
         }),
-      );
+      )
     }),
   )
 }

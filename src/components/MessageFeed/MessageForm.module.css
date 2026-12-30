@@ -1,0 +1,62 @@
+.form {
+  display: flex;
+  gap: 8px;
+}
+
+.textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--backgound-neutral-color);
+  border-radius: 8px;
+  background: var(--white);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+  min-height: calc(1em + 25px);
+  field-sizing: content;
+  /* отступ снизу при прокрутке к форме */
+  scroll-margin-bottom: 24px;
+}
+
+.textarea:focus {
+  border-color: var(--green-brand-color-active);
+  outline: 2px solid var(--green-brand-color);
+  outline-offset: 0;
+}
+
+.submit {
+  align-self: flex-end;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--green-brand-color);
+  color: var(--white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* same as min-height of textarea */
+  height: calc(1em + 25px);
+}
+
+.submit:hover {
+  background: var(--green-brand-color-active);
+}
+
+.submit:disabled {
+  background: var(--green-brand-color-disabled);
+  cursor: default;
+}
+
+.submit:focus-visible {
+  outline: 2px solid var(--green-brand-color-active);
+  outline-offset: 2px;
+}
+
+.error {
+  margin: 0;
+  color: var(--error-color);
+  font-size: 0.875rem;
+}
