@@ -30,7 +30,7 @@ npm run lint         # oxlint
 
 ## Product
 
-Single-page demo for the GREEN-API Telegram API:
+Single-page demo for the GREEN-API:
 
 - Docs: https://green-api.com/telegram/docs/ (Russian). No SDK — implement REST calls directly from these docs.
 - Login widget using GREEN-API `idInstance` + `apiTokenInstance`.
@@ -42,7 +42,7 @@ Once the demo works end-to-end, add a container image and a deploy script.
 
 ## GREEN-API polling gotchas
 
-Verified against green-api.com docs; these are the mistakes that cost the most time. The Telegram product uses the same `/waInstance{idInstance}/...` HTTP shape as the WhatsApp product, so endpoint examples carry over.
+Verified against green-api.com docs; these are the mistakes that cost the most time. All GREEN-API products (WhatsApp, Telegram, MAX) share the same `/waInstance{idInstance}/...` HTTP shape, so endpoint examples carry over between them; only `apiUrl` of the instance differs.
 
 - Polling is a two-call cycle: `GET {apiUrl}/waInstance{idInstance}/receiveNotification/{apiTokenInstance}` to take a notification, then `DELETE .../deleteNotification/{apiTokenInstance}/{receiptId}` to acknowledge it. If you skip the delete, the same notification is returned again.
 - `receiveNotification` long-polls for ~5 s and returns an empty response on timeout. Empty response means "queue empty", not an error; keep polling.

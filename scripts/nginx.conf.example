@@ -1,0 +1,22 @@
+server {
+    listen 80;
+    server_name demo-green-api.example.com;  # Замени на свой домен
+    root /var/www/demo-green-api;
+    index index.html;
+
+    # SPA routing: все запросы к index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Кэширование статики
+    location /assets {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Безопасность
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+}

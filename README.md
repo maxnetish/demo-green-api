@@ -1,6 +1,6 @@
 # GREEN-API Demo
 
-Single-page React demo for the GREEN-API Telegram API: sign in with an instance, read incoming messages, and send messages. New messages are received by polling with RxJS.
+Single-page React demo for the GREEN-API API: sign in with an instance, read incoming messages, and send messages. New messages are received by polling with RxJS.
 
 ## Stack
 
