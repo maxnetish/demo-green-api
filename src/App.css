@@ -8,3 +8,13 @@
   margin: 0 0 16px;
   font-size: 2rem;
 }
+
+.session {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  background: #ffffff;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

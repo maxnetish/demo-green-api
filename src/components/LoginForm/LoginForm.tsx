@@ -1,9 +1,15 @@
 import { useId, useState, type FormEvent } from 'react'
+import { connect } from '../../api/greenApi'
+import type ChatSession from '../../api/ChatSession'
 import styles from './LoginForm.module.css'
 
 type FieldName = 'apiUrl' | 'idInstance' | 'apiTokenInstance' | 'phoneNumber'
 type Values = Record<FieldName, string>
 type FieldErrors = Partial<Record<FieldName, string>>
+
+interface LoginFormProps {
+  onLogin: (session: ChatSession) => void
+}
 
 const INITIAL_VALUES: Values = {
   apiUrl: 'https://api.green-api.com',
@@ -14,7 +20,13 @@ const INITIAL_VALUES: Values = {
 
 const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
 
-function validateField(field: FieldName, values: Values): string | undefined {
+function validateField({
+  field,
+  values,
+}: {
+  field: FieldName
+  values: Values
+}): string | undefined {
   const value = values[field].trim()
 
   if (field === 'apiUrl') {
@@ -47,42 +59,76 @@ function validateField(field: FieldName, values: Values): string | undefined {
 
 function validate(values: Values): FieldErrors {
   return {
-    apiUrl: validateField('apiUrl', values),
-    idInstance: validateField('idInstance', values),
-    apiTokenInstance: validateField('apiTokenInstance', values),
-    phoneNumber: validateField('phoneNumber', values),
+    apiUrl: validateField({field: 'apiUrl', values}),
+    idInstance: validateField({field: 'idInstance', values}),
+    apiTokenInstance: validateField({field: 'apiTokenInstance', values}),
+    phoneNumber: validateField({field: 'phoneNumber', values}),
   }
 }
 
-function LoginForm() {
+function LoginForm({ onLogin }: LoginFormProps) {
   const id = useId();
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submittedOnce, setSubmittedOnce] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState<string>();
 
-  const updateValue = (field: FieldName, value: string) => {
+  const updateValue = ({
+    field,
+    value,
+  }: {
+    field: FieldName
+    value: string
+  }) => {
     const nextValues = {...values, [field]: value}
     setValues(nextValues)
 
     setErrors({
       ...errors,
-      [field]: validateField(field, nextValues),
+      [field]: validateField({field, values: nextValues}),
     })
   }
 
   const validateOnBlur = (field: FieldName) => {
     setErrors({
       ...errors,
-      [field]: validateField(field, values),
+      [field]: validateField({field, values}),
     })
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     setSubmittedOnce(true);
 
-    setErrors(validate(values));
+    const nextErrors = validate(values);
+    setErrors(nextErrors);
 
-    event.preventDefault();
+    if (Object.values(nextErrors).some(Boolean)) {
+      setFormError(undefined);
+      return;
+    }
+
+    setPending(true);
+
+    connect({
+      apiUrl: values.apiUrl.trim(),
+      idInstance: values.idInstance.trim(),
+      apiTokenInstance: values.apiTokenInstance.trim(),
+      phoneNumber: values.phoneNumber.trim(),
+    }).subscribe({
+      next: (session) => {
+        setPending(false);
+        onLogin(session);
+      },
+      error: (error: unknown) => {
+        setPending(false);
+        setFormError(
+          error instanceof Error ? error.message : 'Не удалось подключиться',
+        );
+      },
+    });
   }
 
   return (
@@ -97,7 +143,7 @@ function LoginForm() {
           type="url"
           name="apiUrl"
           value={values.apiUrl}
-          onChange={(event) => updateValue('apiUrl', event.target.value)}
+          onChange={(event) => updateValue({field: 'apiUrl', value: event.target.value})}
           onBlur={() => validateOnBlur('apiUrl')}
           aria-invalid={submittedOnce && Boolean(errors.apiUrl)}
           aria-describedby={errors.apiUrl ? `${id}-apiUrl-error` : undefined}
@@ -121,7 +167,7 @@ function LoginForm() {
           placeholder="idInstance"
           maxLength={32}
           value={values.idInstance}
-          onChange={(event) => updateValue('idInstance', event.target.value)}
+          onChange={(event) => updateValue({field: 'idInstance', value: event.target.value})}
           onBlur={() => validateOnBlur('idInstance')}
           aria-invalid={submittedOnce && Boolean(errors.idInstance)}
           aria-describedby={errors.idInstance ? `${id}-idInstance-error` : undefined}
@@ -146,7 +192,7 @@ function LoginForm() {
           maxLength={64}
           autoComplete="off"
           value={values.apiTokenInstance}
-          onChange={(event) => updateValue('apiTokenInstance', event.target.value)}
+          onChange={(event) => updateValue({field: 'apiTokenInstance', value: event.target.value})}
           onBlur={() => validateOnBlur('apiTokenInstance')}
           aria-invalid={submittedOnce && Boolean(errors.apiTokenInstance)}
           aria-describedby={
@@ -172,7 +218,7 @@ function LoginForm() {
           placeholder="phoneNumber"
           inputMode="tel"
           value={values.phoneNumber}
-          onChange={(event) => updateValue('phoneNumber', event.target.value)}
+          onChange={(event) => updateValue({field: 'phoneNumber', value: event.target.value})}
           onBlur={() => validateOnBlur('phoneNumber')}
           aria-invalid={submittedOnce && Boolean(errors.phoneNumber)}
           aria-describedby={
@@ -186,8 +232,14 @@ function LoginForm() {
         )}
       </div>
 
-      <button className={styles.submit} type="submit">
-        Перейти в чат
+      {formError && (
+        <p className={styles.formError} role="alert">
+          {formError}
+        </p>
+      )}
+
+      <button className={styles.submit} type="submit" disabled={pending}>
+        {pending ? 'Переходим...' : 'Перейти в чат'}
       </button>
     </form>
   )

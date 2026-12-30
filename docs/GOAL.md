@@ -23,20 +23,15 @@
 
 Кнопка "Перейти в чат".
 Щелчок: если форма не валидна - сообщения под невалидными полями. Если валидна,
-посылаем запросы:
-* {{apiUrl}}/waInstance{{idInstance}}/setSettings/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/account/SetSettings/). Нам надо установить параметры
-```ts
-{
-  "webhookUrl": "",
-  "outgoingWebhook": "yes",
-  "stateWebhook": "yes",
-  "incomingWebhook": "yes"
-}
-```
-(см. https://green-api.com/telegram/docs/api/receiving/technology-http-api/)
+посылаем запросы последовательно:
+* {{apiUrl}}/waInstance{{idInstance}}/getStateInstance/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/account/GetStateInstance/) - состояние инстанса.
+* {{apiUrl}}/waInstance{{idInstance}}/getSettings/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/account/GetSettings/) - настройки инстанса. Настройки задаются в кабинете GREEN-API, приложение их не меняет.
+* {{apiUrl}}/waInstance{{idInstance}}/checkAccount/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/service/CheckAccount/) - чтобы получить идентификатор чата. Вызывается только когда состояние инстанса - authorized: если с инстансом что-то не так, подключаться к чату нет смысла.
 
-* Потом {{apiUrl}}/waInstance{{idInstance}}/checkAccount/{{apiTokenInstance}} (см. https://green-api.com/telegram/docs/api/service/CheckAccount/) чтобы получить идентификатор чата.
+Запросы идут через fetch API (rxjs fromFetch): тело ответа читается асинхронно, результат проверяется по response.ok, потому что fetch не бросает исключение на HTTP-ошибки.
 
 Пока ждем ответа, кнопка становится disabled, лейбл меняется на "Переходим..."
 
-Если получаем исключение - сообщение в форме входа.
+Если получаем исключение, инстанс не в состоянии authorized или аккаунт Telegram не найден - сообщение в форме входа.
+
+Если успешно - форма скрывается, показываем что пришло: состояние инстанса, настройки, chatId (на этом шаге вместо ленты сообщений отладочная панель).

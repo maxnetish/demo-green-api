@@ -74,3 +74,5 @@ Verified against green-api.com docs; these are the mistakes that cost the most t
 
 - Put all GREEN-API HTTP calls in one service layer that returns RxJS Observables; components consume the streams and do not call the API directly.
 - Keep user-entered credentials out of the repository and out of logs.
+- Functions with more than one parameter take a single named-arguments object: `checkAccount({credentials, phoneNumber})`, not `checkAccount(credentials, phoneNumber)`. Named arguments read better at call sites and give clearer IDE hints.
+- One entity — one file; DTOs of the GREEN-API responses live in `src/api/dto/`.

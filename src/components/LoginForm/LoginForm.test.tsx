@@ -1,11 +1,43 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Subject, throwError } from 'rxjs'
+import type ChatSession from '../../api/ChatSession'
+import { connect } from '../../api/greenApi'
 import LoginForm from './LoginForm'
 
+vi.mock('../../api/greenApi', () => ({ connect: vi.fn() }))
+
+const connectMock = vi.mocked(connect)
+
+const SESSION: ChatSession = {
+  credentials: {
+    apiUrl: 'https://api.green-api.com',
+    idInstance: '12345',
+    apiTokenInstance: 'token',
+  },
+  state: { stateInstance: 'authorized' },
+  settings: { wid: '12345@telegram' } as ChatSession['settings'],
+  account: { exist: true, chatId: '10000000' },
+}
+
+async function fillValidForm() {
+  const user = userEvent.setup()
+
+  await user.type(screen.getByLabelText('idInstance'), '12345')
+  await user.type(screen.getByLabelText('apiTokenInstance'), 'token')
+  await user.type(screen.getByLabelText('phoneNumber'), '+79991234567')
+
+  return user
+}
+
 describe('LoginForm', () => {
+  beforeEach(() => {
+    connectMock.mockReset()
+  })
+
   it('renders default values and field attributes', () => {
-    render(<LoginForm />)
+    render(<LoginForm onLogin={vi.fn()} />)
 
     expect(screen.getByLabelText('apiUrl')).toHaveValue(
       'https://api.green-api.com',
@@ -34,7 +66,7 @@ describe('LoginForm', () => {
 
   it('shows required errors under empty fields on submit', async () => {
     const user = userEvent.setup()
-    render(<LoginForm />)
+    render(<LoginForm onLogin={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: 'Перейти в чат' }))
 
@@ -43,11 +75,12 @@ describe('LoginForm', () => {
       'aria-invalid',
       'true',
     )
+    expect(connectMock).not.toHaveBeenCalled()
   })
 
   it('validates the URL and phone format', async () => {
     const user = userEvent.setup()
-    render(<LoginForm />)
+    render(<LoginForm onLogin={vi.fn()} />)
 
     const apiUrl = screen.getByLabelText('apiUrl')
     await user.clear(apiUrl)
@@ -59,22 +92,72 @@ describe('LoginForm', () => {
     expect(
       screen.getByText('Введите номер в международном формате'),
     ).toBeInTheDocument()
+    expect(connectMock).not.toHaveBeenCalled()
   })
 
-  it('accepts valid values without errors', async () => {
-    const user = userEvent.setup()
-    render(<LoginForm />)
+  it('submits valid values and switches to the pending state', async () => {
+    const response = new Subject<ChatSession>()
+    connectMock.mockReturnValue(response)
+    const onLogin = vi.fn()
+    render(<LoginForm onLogin={onLogin} />)
 
-    await user.type(screen.getByLabelText('idInstance'), '12345')
-    await user.type(screen.getByLabelText('apiTokenInstance'), 'token')
-    await user.type(screen.getByLabelText('phoneNumber'), '+79991234567')
+    const user = await fillValidForm()
     await user.click(screen.getByRole('button', { name: 'Перейти в чат' }))
 
-    expect(
-      screen.queryByText('Обязательно для заполнения'),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('Введите номер в международном формате'),
-    ).not.toBeInTheDocument()
+    expect(connectMock).toHaveBeenCalledWith({
+      apiUrl: 'https://api.green-api.com',
+      idInstance: '12345',
+      apiTokenInstance: 'token',
+      phoneNumber: '+79991234567',
+    })
+    expect(screen.getByRole('button', { name: 'Переходим...' })).toBeDisabled()
+
+    await act(async () => {
+      response.next(SESSION)
+      response.complete()
+    })
+
+    expect(onLogin).toHaveBeenCalledWith(SESSION)
+  })
+
+  it('shows the API error and enables the button again', async () => {
+    connectMock.mockReturnValue(
+      throwError(
+        () => new Error('Инстанс не в состоянии authorized: notAuthorized'),
+      ),
+    )
+    const onLogin = vi.fn()
+    render(<LoginForm onLogin={onLogin} />)
+
+    const user = await fillValidForm()
+    await user.click(screen.getByRole('button', { name: 'Перейти в чат' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Инстанс не в состоянии authorized: notAuthorized',
+    )
+    expect(screen.getByRole('button', { name: 'Перейти в чат' })).toBeEnabled()
+    expect(onLogin).not.toHaveBeenCalled()
+  })
+
+  it('keeps the error until the next attempt answers', async () => {
+    connectMock.mockReturnValueOnce(throwError(() => new Error('Первая ошибка')))
+    render(<LoginForm onLogin={vi.fn()} />)
+
+    const user = await fillValidForm()
+    await user.click(screen.getByRole('button', { name: 'Перейти в чат' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Первая ошибка')
+
+    const response = new Subject<ChatSession>()
+    connectMock.mockReturnValue(response)
+    await user.click(screen.getByRole('button', { name: 'Перейти в чат' }))
+
+    expect(screen.getByRole('button', { name: 'Переходим...' })).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Первая ошибка')
+
+    await act(async () => {
+      response.error(new Error('Вторая ошибка'))
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Вторая ошибка')
   })
 })

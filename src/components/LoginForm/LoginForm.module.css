@@ -61,3 +61,14 @@
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
+.submit:disabled {
+  background: #93b4f5;
+  cursor: default;
+}
+
+.formError {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.875rem;
+}
