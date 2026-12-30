@@ -32,6 +32,7 @@ npm run lint         # oxlint
 
 Single-page demo for the GREEN-API Telegram API:
 
+- Docs: https://green-api.com/telegram/docs/ (Russian). No SDK — implement REST calls directly from these docs.
 - Login widget using GREEN-API `idInstance` + `apiTokenInstance`.
 - Message feed showing incoming messages.
 - Form to send a message.
